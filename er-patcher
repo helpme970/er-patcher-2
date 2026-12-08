@@ -48,7 +48,6 @@ if __name__ == "__main__":
     parser.add_argument("-c", "--disable-ca", action='store_true', help="Disables chromatic abberation.")
     parser.add_argument("-a", "--increase-animation-distance", action='store_true', help="Increase animation distance.")
     parser.add_argument("-s", "--skip-intro", action='store_true', help="Skip intro logos.")
-    parser.add_argument("-f", "--remove-60hz-fullscreen", action='store_true', help="Remove 60hz lock in fullscreen.")
     parser.add_argument("-q", "--quick-respawn", action='store_true', help="Respawn a few seconds faster.")
     parser.add_argument("-e", "--player-camera", action='store_true', help="Always center camera to player.")
     parser.add_argument("-y", "--fix-camera", action='store_true', help="Disable camera reset.")
@@ -146,6 +145,22 @@ if __name__ == "__main__":
         else:
             print("\033[91m✗ er-patcher: refresh rate pattern scan failed\033[m")
 
+        if patches.rate > 60 or patches.rate == 0:
+            pattern = "eb .. c7 .. .. 3c 00 00 00 c7 .. .. 01 00 00 00".replace(" ", "")
+            if (res := re.search(pattern, exe_hex)) is not None:
+                addr = res.span()[0] + 10
+                patch = "00"
+                exe_hex = exe_hex[:addr] + patch + exe_hex[addr + len(patch):]
+
+                # wrong because division by zero?
+                # doesnt seem to make a difference if its there or not
+                # addr_2 = res.span()[0] + 24
+                # patch_2 = "00"
+                # exe_hex = exe_hex[:addr_2] + patch_2 + exe_hex[addr_2 + len(patch_2):]
+                print("\033[92m✓ er-patcher: remove 60hz fullscreen\033[m")
+            else:
+                print("\033[91m✗ er-patcher: remove 60hz fullscreen pattern scan failed\033[m")
+
     if patches.disable_rune_loss:
         pattern = "41 .. 01 48 .. .. e8 .. .. .. .. 48 .. .. .. .. 32 c0".replace(" ", "")
         if (res := re.search(pattern, exe_hex)) is not None:
@@ -210,22 +225,6 @@ if __name__ == "__main__":
         else:
             print("\033[91m✗ er-patcher: skip intro pattern scan failed\033[m")
 
-    if patches.remove_60hz_fullscreen or patches.all:
-        pattern = "eb .. c7 .. .. 3c 00 00 00 c7 .. .. 01 00 00 00".replace(" ", "")
-        if (res := re.search(pattern, exe_hex)) is not None:
-            addr = res.span()[0] + 10
-            patch = "00"
-            exe_hex = exe_hex[:addr] + patch + exe_hex[addr + len(patch):]
-            
-            # wrong because division by zero?
-            # doesnt seem to make a difference if its there or not
-            # addr_2 = res.span()[0] + 24
-            # patch_2 = "00"
-            # exe_hex = exe_hex[:addr_2] + patch_2 + exe_hex[addr_2 + len(patch_2):]
-            print("\033[92m✓ er-patcher: remove 60hz fullscreen\033[m")
-        else:
-            print("\033[91m✗ er-patcher: remove 60hz fullscreen pattern scan failed\033[m")
-
     if patches.permanent:
         if patches.with_eac:
             if os.path.exists(f"{game_dir}/eldenring.exe") and not os.path.exists(f"{game_dir}/eldenring.exe.bak"):
@@ -289,7 +288,7 @@ if __name__ == "__main__":
         steam_cmd[-1] = Path(steam_cmd[-1]).parent.absolute() / game_dir_patched / ("start_protected_game.exe" if patches.with_eac else patches.executable)
 
         # disable v-sync if running in fullscreen and on a unix based OS
-        if (patches.remove_60hz_fullscreen or patches.all) and os.name == 'posix':
+        if (patches.rate > 60 or patches.rate == 0) and os.name == 'posix':
             my_env = os.environ.copy()
             my_env["DXVK_CONFIG"] = "dxgi.syncInterval = 0"
             subprocess.run(steam_cmd, cwd=steam_cmd[-1].parent.absolute(), env=my_env)
