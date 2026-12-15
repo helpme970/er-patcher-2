@@ -32,13 +32,13 @@ if __name__ == "__main__":
     else:
         patcher_args = sys.argv[1:]
 
-
     parser = argparse.ArgumentParser(description="Patch Elden Ring executable and launch it without EAC.")
 
     parser.add_argument("-x", "--executable", action='store', type=str, default="eldenring.exe", help="The executable to launch, relative to the games folder.")
     parser.add_argument("--with-eac", action='store_true', help="Run game with EAC (Use at own your risk)")
     parser.add_argument("--all", action='store_true', help="Enable all options except --rate, --executable, --no-rotate-camera, --player-camera, --increase-animation-distance and gameplay changes like --disable-rune-loss.")
     parser.add_argument("-p", "--permanent", action='store_true', help="Make the patches permanent.")
+    parser.add_argument("-z", "--revert", action='store_true', help="Revert the permanent patches.")
     parser.add_argument("-g", "--gamepath", action='store', type=str, default=".", help="Path to game.")
 
     parser.add_argument("-r", "--rate", type=int, default=60, help="Modify the frame rate limit (e.g. 30, 120, 165 or whatever).")
@@ -61,6 +61,8 @@ if __name__ == "__main__":
         print(f"\033[91mpermanent patch cannot be combined with temporary patches. Remove -p | --permanent or {sys.argv[sys.argv.index('--'):]}\033[m")
     elif "--" not in sys.argv and patches.permanent:
         pass
+    elif patches.revert:
+        pass
     else:
         exit("\033[91mYou did not specify if the patch is temporary or permanent\033[m")
 
@@ -73,11 +75,11 @@ if __name__ == "__main__":
     if os.path.exists(f"{patches.gamepath}/eldenring.exe"):
         game_dir = Path(patches.gamepath)
     elif os.path.exists("~/.local/share/Steam/steamapps/common/ELDEN RING/Game/eldenring.exe"):
-        game_dir = Path("~/.local/share/Steam/steamapps/common/ELDEN RING/Game/eldenring.exe")
+        game_dir = Path("~/.local/share/Steam/steamapps/common/ELDEN RING/Game")
     elif os.path.exists("C:/Program Files/Steam/steamapps/common/ELDEN RING/Game/eldenring.exe"):
-        game_dir = Path("C:/Program Files/Steam/steamapps/common/ELDEN RING/Game/eldenring.exe")
+        game_dir = Path("C:/Program Files/Steam/steamapps/common/ELDEN RING/Game")
     elif os.path.exists("C:/Program Files (x86)/Steam/steamapps/common/ELDEN RING/Game/eldenring.exe"):
-        game_dir = Path("C:/Program Files (x86)/Steam/steamapps/common/ELDEN RING/Game/eldenring.exe")
+        game_dir = Path("C:/Program Files (x86)/Steam/steamapps/common/ELDEN RING/Game")
     else:
         exit("\033[91mCould not find eldenring.exe\033[m")
 
@@ -85,6 +87,21 @@ if __name__ == "__main__":
 
     if hashlib.sha256(exe_hex.encode("utf-8")).hexdigest() != "d0b43e858310253a9b67911a28458d8b9d03e8933a2a73496123604d0c15fd42":
         print("\033[91mWarning: eldenring.exe is modified, this can lead to unexpected behavior\033[m")
+            
+    if patches.revert:
+        if os.path.exists(f"{game_dir}/eldenring.exe.bak"):
+            file = f"{game_dir}/eldenring.exe.bak"
+        elif os.path.exists(f"{game_dir}/start_protected_game.exe.bak"):
+            file = f"{game_dir}/start_protected_game.exe.bak"
+        else:
+            print("\033[91mError: Could not find eldenring.exe.bak\033[m")
+            print("\033[91mFailed to revert\033[m")
+            exit(1)
+        copy(file, file.replace(".bak", ""))
+        print("\033[92mSuccessfully reverted patches\033[m")
+        if len(sys.argv) == 2:
+            exit(0)
+        
 
     if patches.fix_camera or patches.all:
         pattern = "80 .. .. .. .. .. 00 74 .. .. 8b .. e8 .. .. .. .. eb .. 0f 28 .. .. .. .. .. .. 8d".replace(" ", "")
